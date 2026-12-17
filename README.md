@@ -45,10 +45,10 @@ O projeto será construído em 4 fases, partindo de um **MVP monolítico** até 
 | Análise dos 12 Fatores (12-Factor App) | ✅ Concluído |
 | Diagrama de arquitetura AWS (VPC, EC2, RDS, Security Groups) | ✅ Concluído |
 | Estimativa de custo mensal (AWS Pricing Calculator) | ✅ Concluído |
-| Provisionar a infraestrutura manualmente no console da AWS | 🚧 Pendente |
-| Conectar na EC2 via SSH e instalar dependências e código | 🚧 Pendente |
-| Configurar a aplicação para usar o RDS (variáveis de ambiente) | 🚧 Pendente |
-| Validar o acesso público à aplicação pelo IP/DNS da EC2 | 🚧 Pendente |
+| Provisionar a infraestrutura manualmente no console da AWS | ✅ Concluído |
+| Conectar na EC2 via SSH e instalar dependências e código | ✅ Concluído |
+| Configurar a aplicação para usar o RDS (variáveis de ambiente) | ✅ Concluído |
+| Validar o acesso público à aplicação pelo IP/DNS da EC2 | ✅ Concluído |
 | Vídeo de demonstração (até 15 min) | 🚧 Pendente |
 
 ---
@@ -339,7 +339,7 @@ O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`]
 |---|---|
 | **EC2 em 2 AZs** com **Auto Scaling Group** (mín. 2, desejado 2, máx. 4) atrás de um **Application Load Balancer** | Alta disponibilidade, elasticidade e escalabilidade |
 | **RDS PostgreSQL com Read Replica em outra AZ** ou **cluster Multi-AZ** | Alta disponibilidade, *failover* automático e escalabilidade de leitura |
-
+| **Credenciais no Secrets Manager** ou **SSM Parameter Store** | Rotação automática da senha e acesso controlado por IAM role |
 ---
 
 ## 💰 Estimativa de custo mensal
