@@ -330,13 +330,13 @@ O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`]
 
 | Serviço | Configuração a estimar | Custo mensal (USD) |
 |---|---|---|
-| **EC2** | Tipo da instância: `___` · SO: `___` · 730 h/mês · EBS: `___` GB | `___` |
-| **RDS PostgreSQL** | Classe: `___` · Single-AZ · Armazenamento: `___` GB | `___` |
-| **IP público (IPv4)** | 1 endereço público | `___` |
-| **Transferência de dados** | Saída para a internet: `___` GB/mês | `___` |
-| **Total estimado** | | **`___`** |
+| **EC2** | Tipo da instância: `t3.micro` · SO: `Linux` · 730 h/mês · EBS: `8` GB | `8,23` |
+| **RDS PostgreSQL** | Classe: `db.t3.micro` · Single-AZ · Armazenamento: `20` GB | `15,44` |
+| **IP público (IPv4)** | 1 endereço público | `3,65` |
+| **Transferência de dados** | Saída para a internet: `1` GB/mês | `Incluso no EC2` |
+| **Total estimado** | | **`27,32`** |
 
-🔗 Link da estimativa: `___`
+🔗 Link da estimativa: `https://calculator.aws/#/estimate?id=97a3cfa63a998fd6282c12b87dd72fa43cece9c3`
 
 ---
 
