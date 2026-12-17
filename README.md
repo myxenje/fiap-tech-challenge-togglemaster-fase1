@@ -44,7 +44,7 @@ O projeto será construído em 4 fases, partindo de um **MVP monolítico** até 
 | Análise do monólito (vantagens e desvantagens para um MVP) | ✅ Concluído |
 | Análise dos 12 Fatores (12-Factor App) | ✅ Concluído |
 | Diagrama de arquitetura AWS (VPC, EC2, RDS, Security Groups) | ✅ Concluído |
-| Estimativa de custo mensal (AWS Pricing Calculator) | 🚧 Pendente |
+| Estimativa de custo mensal (AWS Pricing Calculator) | ✅ Concluído |
 | Provisionar a infraestrutura manualmente no console da AWS | 🚧 Pendente |
 | Conectar na EC2 via SSH e instalar dependências e código | 🚧 Pendente |
 | Configurar a aplicação para usar o RDS (variáveis de ambiente) | 🚧 Pendente |
@@ -90,7 +90,25 @@ toggle-master-monolith/
         ├── test-get-1.png                       # Evidência: GET /flags/{name}
         ├── test-get-2.png                       # Evidência: GET /flags
         ├── test-post.png                        # Evidência: POST /flags
-        └── test-put.png                         # Evidência: PUT /flags/{name}
+        ├── test-put.png                         # Evidência: PUT /flags/{name}
+        ├── evidencia-infra-vpc-aws.png                  # Infra: VPC togglemaster-vpc
+        ├── evidencia-infra-vpc-subnets-aws.png          # Infra: sub-redes pública e privadas
+        ├── evidencia-infra-vpc-routetables.png          # Infra: tabelas de rota
+        ├── evidencia-infra-vpc-igw.png                  # Infra: Internet Gateway
+        ├── evidencia-infra-vpc-sg.png                   # Infra: Security Groups ec2-sg e rds-sg
+        ├── evidencia-infra-rds-subnetgroup.png          # Infra: DB Subnet Group
+        ├── evidencia-infra-rds-database.png             # Infra: RDS togglemaster-db
+        ├── evidencia-infra-ec2-keypairs.png             # Infra: key pair togglemaster-key
+        ├── evidencia-infra-ec2.png                      # Infra: EC2 togglemaster-ec2
+        ├── evidencia-deploy-ssh-ec2.png                 # Deploy: acesso SSH à EC2
+        ├── evidencia-deploy-dependencias-codigo-01.png  # Deploy: comandos de instalação
+        ├── evidencia-deploy-dependencias-codigo-02.png  # Deploy: resultado da instalação/clone
+        ├── evidencia-deploy-variaveisambiente.png       # Deploy: /etc/togglemaster/.env
+        ├── evidencia-deploy-conexao-ec2-rds.png         # Deploy: pg_isready EC2 → RDS
+        ├── evidencia-deploy-rds-tabelaflags.png         # Deploy: flask init-db no RDS
+        ├── evidencia-deploy-service-80.png              # Deploy: serviço systemd na porta 80
+        ├── evidencia-deploy-validacao-pclocal.png       # Deploy: curl pelo IP público
+        └── evidencia-deploy-validacao-ec2.png           # Deploy: select na tabela flags (RDS)
 ```
 
 ---
@@ -326,7 +344,7 @@ O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`]
 
 ## 💰 Estimativa de custo mensal
 
-> 🚧 **Pendente.** Preencher com os valores gerados no [AWS Pricing Calculator](https://calculator.aws/).
+> Preenchido com os valores gerados no [AWS Pricing Calculator](https://calculator.aws/).
 
 | Serviço | Configuração a estimar | Custo mensal (USD) |
 |---|---|---|
@@ -342,12 +360,198 @@ O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`]
 
 ## ☁️ Deploy na AWS
 
-> 🚧 **Pendente.** 
+Infraestrutura provisionada manualmente pelo console da AWS, região `us-east-1`, seguindo a arquitetura descrita acima.
 
+### 1. Acesso à EC2 via SSH
+
+```bash
+ssh -i togglemaster-key.pem ec2-user@<IP_PUBLICO_EC2>
+```
+
+### 2. Instalação das dependências e do código
+
+```bash
+sudo dnf update -y
+sudo dnf install -y git python3 python3-pip postgresql15
+sudo git clone https://github.com/myxenje/fiap-tech-challenge-togglemaster-fase1.git /opt/togglemaster
+sudo chown -R ec2-user:ec2-user /opt/togglemaster
+cd /opt/togglemaster
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 3. Variáveis de ambiente (credenciais do RDS)
+
+As credenciais ficam em `/etc/togglemaster/.env`, fora do repositório e com permissão `600` (somente o root lê).
+
+```bash
+sudo mkdir -p /etc/togglemaster
+sudo tee /etc/togglemaster/.env >/dev/null <<'EOF'
+DB_HOST=<endpoint-do-rds>.us-east-1.rds.amazonaws.com
+DB_PORT=5432
+DB_NAME=togglemaster
+DB_USER=toggle_user
+DB_PASSWORD=<senha>
+EOF
+sudo chmod 600 /etc/togglemaster/.env
+```
+
+### 4. Teste de conexão EC2 → RDS
+
+```bash
+pg_isready -h <endpoint-do-rds>.us-east-1.rds.amazonaws.com -p 5432 -d togglemaster
+# <endpoint>:5432 - accepting connections
+```
+
+### 5. Criação da tabela `flags` no RDS
+
+```bash
+cd /opt/togglemaster && source venv/bin/activate
+set -a; source <(sudo cat /etc/togglemaster/.env); set +a
+FLASK_APP=app.py flask init-db
+# Tabela 'flags' inicializada com sucesso.
+```
+
+### 6. Aplicação como serviço (systemd, porta 80)
+
+O Gunicorn roda como serviço, sobe junto com a instância e reinicia em caso de falha. As variáveis são lidas do `.env` pelo `EnvironmentFile`, e a capability `CAP_NET_BIND_SERVICE` permite usar a porta 80 sem rodar como root.
+
+```bash
+sudo tee /etc/systemd/system/togglemaster.service >/dev/null <<'EOF'
+[Unit]
+Description=ToggleMaster (Gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/opt/togglemaster
+EnvironmentFile=/etc/togglemaster/.env
+ExecStart=/opt/togglemaster/venv/bin/gunicorn --workers 2 --bind 0.0.0.0:80 --access-logfile - app:app
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now togglemaster
+systemctl status togglemaster
+```
+
+### 7. Validação pública (a partir do computador local)
+
+```bash
+# Windows (cmd): aspas duplas por fora e \" nas aspas internas do JSON
+curl http://<IP_PUBLICO_EC2>/health
+curl -X POST http://<IP_PUBLICO_EC2>/flags -H "Content-Type: application/json" -d "{\"name\": \"teste1\", \"is_enabled\": true}"
+curl http://<IP_PUBLICO_EC2>/flags/teste1
+curl -X PUT http://<IP_PUBLICO_EC2>/flags/teste1 -H "Content-Type: application/json" -d "{\"is_enabled\": false}"
+curl http://<IP_PUBLICO_EC2>/flags
+```
+
+### 8. Validação dos dados no RDS (a partir da EC2)
+
+```bash
+psql "host=<endpoint-do-rds>.us-east-1.rds.amazonaws.com dbname=togglemaster user=toggle_user sslmode=require" -c "select * from flags;"
+```
+---
 
 ### 📸 Evidências do deploy na AWS
 
-> 🚧 **Pendente.** 
+#### Infraestrutura
+
+##### VPC `togglemaster-vpc`
+CIDR `10.0.0.0/16`, DNS hostnames e DNS resolution habilitados; tabela principal `togglemaster-rt-private`.
+
+![VPC](docs/images/evidencia-infra-vpc-aws.png)
+
+##### Sub-redes
+Uma sub-rede pública (`togglemaster-public-1a`) e duas privadas (`togglemaster-private-1a` e `togglemaster-private-1b`).
+
+![Sub-redes](docs/images/evidencia-infra-vpc-subnets-aws.png)
+
+##### Tabelas de rota
+`togglemaster-rt-public` associada à sub-rede pública; `togglemaster-rt-private` (principal) associada às 2 sub-redes privadas.
+
+![Tabelas de rota](docs/images/evidencia-infra-vpc-routetables.png)
+
+##### Internet Gateway `togglemaster-igw`
+Estado `Attached` à `togglemaster-vpc`.
+
+![Internet Gateway](docs/images/evidencia-infra-vpc-igw.png)
+
+##### Security Groups `ec2-sg` e `rds-sg`
+Ambos criados na `togglemaster-vpc`.
+
+![Security Groups](docs/images/evidencia-infra-vpc-sg.png)
+
+##### DB Subnet Group `togglemaster-db-subnet-group`
+Sub-redes privadas `10.0.2.0/24` (`us-east-1a`) e `10.0.3.0/24` (`us-east-1b`).
+
+![DB Subnet Group](docs/images/evidencia-infra-rds-subnetgroup.png)
+
+##### RDS `togglemaster-db`
+PostgreSQL `db.t3.micro` em `us-east-1a`, status `Available`.
+
+![RDS](docs/images/evidencia-infra-rds-database.png)
+
+##### Key pair `togglemaster-key`
+Chave RSA usada no acesso SSH à EC2.
+
+![Key pairs](docs/images/evidencia-infra-ec2-keypairs.png)
+
+##### EC2 `togglemaster-ec2`
+`t3.micro` em execução na `togglemaster-public-1a`, com IP público atribuído automaticamente.
+
+![EC2](docs/images/evidencia-infra-ec2.png)
+
+#### Deploy da aplicação
+
+##### Acesso SSH à EC2
+Conexão com a key pair `togglemaster-key`.
+
+![SSH na EC2](docs/images/evidencia-deploy-ssh-ec2.png)
+
+##### Instalação das dependências e do código
+Comandos executados e resultado da instalação e do clone do repositório.
+
+![Dependências – comandos](docs/images/evidencia-deploy-dependencias-codigo-01.png)
+
+![Dependências – resultado](docs/images/evidencia-deploy-dependencias-codigo-02.png)
+
+##### Variáveis de ambiente
+Criação do `/etc/togglemaster/.env` com permissão `600` (endpoint e senha ocultados).
+
+![Variáveis de ambiente](docs/images/evidencia-deploy-variaveisambiente.png)
+
+##### Conexão EC2 → RDS
+`pg_isready` retornando `accepting connections`, confirmando a regra `5432 ← ec2-sg`.
+
+![Conexão EC2 → RDS](docs/images/evidencia-deploy-conexao-ec2-rds.png)
+
+##### Criação da tabela `flags`
+`flask init-db` executado contra o RDS.
+
+![Tabela flags](docs/images/evidencia-deploy-rds-tabelaflags.png)
+
+##### Serviço systemd na porta 80
+`togglemaster.service` com status `active (running)`.
+
+![Serviço systemd](docs/images/evidencia-deploy-service-80.png)
+
+##### Validação pública – computador local
+`POST`, `GET` e `PUT` em `/flags` pelo IP público da EC2.
+
+![Validação no computador local](docs/images/evidencia-deploy-validacao-pclocal.png)
+
+##### Validação dos dados no RDS
+Consulta na EC2 mostrando a flag `teste1` gravada no RDS, com `is_enabled = false` após o `PUT`.
+
+![Validação no RDS](docs/images/evidencia-deploy-validacao-ec2.png)
 
 ---
 
