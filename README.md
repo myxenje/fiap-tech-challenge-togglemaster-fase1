@@ -282,9 +282,9 @@ Analisando o código, a aplicação é considerada **monolítica** porque:
 
 ## 🏗 Arquitetura na AWS
 
-![Arquitetura AWS – ToggleMaster Fase 1](docs/images/arq-fiap-tooglemaster-fase1.png)
+![Arquitetura AWS – ToggleMaster Fase 1](docs/images/arq-fiap-tooglemaster-fase01.png)
 
-O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`](docs/images/arq-fiap-tooglemaster-fase1.drawio) e pode ser aberto em [app.diagrams.net](https://app.diagrams.net).
+O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`](docs/images/arq-fiap-tooglemaster-fase01.drawio) e pode ser aberto em [app.diagrams.net](https://app.diagrams.net).
 
 ### 🌐 Rede (VPC)
 
