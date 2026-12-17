@@ -340,6 +340,8 @@ O diagrama editável está em [`docs/images/arq-fiap-tooglemaster-fase1.drawio`]
 | **EC2 em 2 AZs** com **Auto Scaling Group** (mín. 2, desejado 2, máx. 4) atrás de um **Application Load Balancer** | Alta disponibilidade, elasticidade e escalabilidade |
 | **RDS PostgreSQL com Read Replica em outra AZ** ou **cluster Multi-AZ** | Alta disponibilidade, *failover* automático e escalabilidade de leitura |
 | **Credenciais no Secrets Manager** ou **SSM Parameter Store** | Rotação automática da senha e acesso controlado por IAM role |
+| **Remover o SSH e usar AWS Systems Manager Session Manager** | Sem porta 22 exposta, acesso por IAM e sessões auditadas |
+| **Observabilidade com CloudWatch** | Logs centralizados e alarmes de CPU, conexões do RDS e falha no /health |
 ---
 
 ## 💰 Estimativa de custo mensal
